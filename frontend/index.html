@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AI-Assisted Journal</title>
+    <style>
+      body { font-family: Arial, sans-serif; margin: 20px; }
+      input, textarea { width: 100%; margin-bottom: 8px; padding: 8px; }
+      button { padding: 10px 16px; margin-right: 8px; }
+      .entry { border: 1px solid #ddd; margin: 8px 0; padding: 8px; border-radius: 4px; }
+      .chips { margin-top: 4px; }
+      .chip { display: inline-block; background: #e0e0e0; padding: 4px 8px; border-radius: 10px; margin-right: 4px; }
+    </style>
+  </head>
+  <body>
+    <h1>AI-Assisted Journal</h1>
+    <section>
+      <h2>Journal User</h2>
+      <input id="userId" placeholder="User ID (e.g. 123)" />
+      <button id="loadEntries">Load Entries</button>
+      <button id="loadInsights">Show Insights</button>
+      <pre id="insights"></pre>
+    </section>
+
+    <section>
+      <h2>Add Entry</h2>
+      <input id="ambience" placeholder="Ambience (forest/ocean/mountain)" />
+      <textarea id="entryText" placeholder="Write your journal text" rows="4"></textarea>
+      <button id="create">Create Entry</button>
+      <button id="refresh">Refresh</button>
+    </section>
+
+    <section>
+      <h2>Analyze Text</h2>
+      <textarea id="analysisText" placeholder="Enter text to analyze" rows="4"></textarea>
+      <button id="analyze">Analyze</button>
+      <pre id="analysisResult"></pre>
+    </section>
+
+    <section>
+      <h2>Journal Entries</h2>
+      <div id="entries"></div>
+    </section>
+
+    <script>
+      const apiBase = 'http://localhost:4000/api';
+
+      const getEntries = async userId => {
+        if (!userId) return [];
+        const r = await fetch(`${apiBase}/journal/${userId}`);
+        return r.ok ? r.json() : [];
+      };
+
+      const renderEntries = entries => {
+        const container = document.getElementById('entries');
+        container.innerHTML = '';
+        entries.forEach(entry => {
+          const div = document.createElement('div');
+          div.className = 'entry';
+          div.innerHTML = `
+            <strong>${entry.ambience}</strong> <small>${new Date(entry.createdAt).toLocaleString()}</small>
+            <p>${entry.text}</p>
+            <p><b>Emotion:</b> ${entry.emotion || 'N/A'} | <b>Keywords:</b> ${(entry.keywords||[]).join(', ')}</p>
+            <p><b>Summary:</b> ${entry.summary || 'N/A'}</p>
+          `;
+          container.appendChild(div);
+        });
+      };
+
+      async function loadEntries() {
+        const userId = document.getElementById('userId').value.trim();
+        const entries = await getEntries(userId);
+        renderEntries(entries);
+      }
+
+      document.getElementById('loadEntries').onclick = loadEntries;
+      document.getElementById('refresh').onclick = loadEntries;
+
+      document.getElementById('loadInsights').onclick = async () => {
+        const userId = document.getElementById('userId').value.trim();
+        if (!userId) return alert('Enter userId');
+        const r = await fetch(`${apiBase}/journal/insights/${userId}`);
+        const data = await r.json();
+        document.getElementById('insights').textContent = JSON.stringify(data, null, 2);
+      };
+
+      document.getElementById('create').onclick = async () => {
+        const userId = document.getElementById('userId').value.trim();
+        const ambience = document.getElementById('ambience').value.trim();
+        const text = document.getElementById('entryText').value.trim();
+        if (!userId || !ambience || !text) return alert('userId, ambience and text required');
+
+        const r = await fetch(`${apiBase}/journal`, {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ userId, ambience, text })
+        });
+
+        if (!r.ok) {
+          const err = await r.json();
+          return alert('Create failed: ' + (err.error || 'unknown'));
+        }
+
+        document.getElementById('ambience').value = '';
+        document.getElementById('entryText').value = '';
+        loadEntries();
+      };
+
+      document.getElementById('analyze').onclick = async () => {
+        const text = document.getElementById('analysisText').value.trim();
+        if (!text) return alert('Enter text');
+        const r = await fetch(`${apiBase}/journal/analyze`, {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ text })
+        });
+        const data = await r.json();
+        document.getElementById('analysisResult').textContent = JSON.stringify(data, null, 2);
+      };
+    </script>
+  </body>
+</html>
